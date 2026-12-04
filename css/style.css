@@ -86,6 +86,10 @@ a { color: inherit; text-decoration: none; }
 button { font: inherit; cursor: pointer; border: 0; background: none; color: inherit; }
 canvas, .stage3d { display: block; width: 100%; height: 100%; }
 img { display: block; max-width: 100%; }
+/* decorative blobs / rotated photos must never create sideways scrolling
+   (clip, unlike hidden, keeps the sticky gallery working) */
+main { overflow-x: hidden; }
+@supports (overflow: clip) { main { overflow-x: clip; } }
 ::selection { background: var(--gold-soft); }
 
 /* ---------- energy (scroll progress) ---------- */
@@ -132,6 +136,16 @@ html[dir="rtl"] .nav { padding: 8px 22px 8px 10px; }
 }
 .theme-btn:hover { transform: rotate(-20deg) scale(1.06); }
 .theme-btn .moon { display: none; }
+/* burger (shown on tablets / phones only) */
+.menu-btn {
+  display: none; width: 44px; height: 44px; border-radius: 50%;
+  background: var(--surface); border: 1px solid var(--line);
+  flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+}
+.menu-btn span { display: block; width: 18px; height: 2px; border-radius: 2px; background: var(--ink); transition: transform .3s var(--ease), opacity .2s; }
+.nav.open .menu-btn span:nth-child(1) { transform: translateY(6px) rotate(45deg); }
+.nav.open .menu-btn span:nth-child(2) { opacity: 0; }
+.nav.open .menu-btn span:nth-child(3) { transform: translateY(-6px) rotate(-45deg); }
 html[data-theme="dark"] .theme-btn .moon { display: block; }
 html[data-theme="dark"] .theme-btn .sun { display: none; }
 
@@ -373,22 +387,81 @@ html[lang="ar"] .gal-item figcaption { direction: rtl; text-align: right; }
 .no3d #canCanvas, .no3d #f1Canvas, .no3d #bikeCanvas { display: none; }
 
 /* ---------- responsive ---------- */
-@media (max-width: 1100px) { .links { display: none; } .nav-tools { margin-inline-start: auto; } }
+/* tablets & small laptops: links move into a dropdown opened by the burger */
+@media (max-width: 1100px) {
+  .nav-tools { margin-inline-start: auto; }
+  .menu-btn { display: flex; }
+  .links {
+    position: absolute; top: calc(100% + 10px); inset-inline: 0;
+    flex-direction: column; gap: 2px; margin: 0; padding: 10px;
+    border-radius: 24px; background: var(--surface); border: 1px solid var(--line);
+    box-shadow: var(--shadow);
+    opacity: 0; visibility: hidden; transform: translateY(-8px);
+    transition: opacity .25s, transform .3s var(--ease), visibility 0s .3s;
+  }
+  .nav.open .links { opacity: 1; visibility: visible; transform: none; transition: opacity .25s, transform .3s var(--ease); }
+  .links a { padding: 13px 18px; font-size: 1rem; }
+  .links a:hover, .links a.on { background: var(--bg); }
+}
 @media (max-width: 960px) {
-  .hero { grid-template-columns: 1fr; padding-top: 110px; text-align: center; }
+  .hero { grid-template-columns: 1fr; padding-top: 110px; text-align: center; min-height: auto; }
   .hero .lead { margin-inline: auto; }
   .cta-row, .flavors { justify-content: center; }
   .hero-stage { height: 440px; order: -1; }
-  .split { grid-template-columns: 1fr; }
+  .b1 { width: 360px; height: 360px; }
+  .section { padding-top: 90px; }
+  .split { grid-template-columns: 1fr; gap: 30px; }
   .stats, .cards { grid-template-columns: repeat(2, 1fr); }
   .stage-card { height: 420px; }
+  .cine { height: 75vh; min-height: 460px; }
+  .final { margin-top: 90px; }
 }
-@media (max-width: 520px) {
-  .stats, .cards { grid-template-columns: 1fr; }
+@media (max-width: 600px) {
+  .nav { top: 10px; width: calc(100% - 20px); gap: 8px; padding: 6px 6px 6px 16px; }
+  html[dir="rtl"] .nav { padding: 6px 16px 6px 6px; }
+  .logo { font-size: .82rem; letter-spacing: .05em; gap: 8px; }
+  .nav-tools { gap: 6px; }
+  .lang-switch { padding: 3px; }
+  .lang-switch button { min-width: 30px; height: 32px; padding: 0 6px; }
+  .theme-btn, .menu-btn { width: 40px; height: 40px; }
+  .hero, .section, .gal-head, .gal-progress, .cine-text, .final { width: calc(100% - 32px); }
+  .hero { padding-top: 90px; padding-bottom: 40px; gap: 10px; }
+  .hero-stage { height: 360px; }
+  .kicker { letter-spacing: .14em; font-size: .72rem; }
+  .lead { font-size: 1.02rem; }
+  .btn { padding: 13px 22px; }
+  .section { padding-top: 70px; }
+  .section-head { margin-bottom: 26px; }
+  .stage-card { height: 380px; border-radius: 22px; }
+  .hud { top: 12px; left: 12px; gap: 6px; }
+  .hud > div { padding: 7px 12px; border-radius: 14px; }
+  .hud strong { font-size: 1.25rem; }
   .hud .rpm { display: none; }
-  .play-card { height: 420px; }
-  .logo { font-size: .85rem; }
-  .lang-switch button { min-width: 30px; padding: 0 6px; }
+  .boost { bottom: 14px; inset-inline-end: 14px; padding: 11px 18px; }
+  .stats { gap: 10px; }
+  .stat { padding: 16px; border-radius: 18px; }
+  .stat strong { font-size: 1.8rem; }
+  .stat span { font-size: .85rem; line-height: 1.4; }
+  .photo-duo { height: 180px; }
+  .photo.p1 { height: 150px; }
+  .photo.p2 { height: 140px; top: 30px; }
+  .gal-sticky { gap: 20px; }
+  .gal-item { height: min(52vh, 420px); border-radius: 22px; }
+  .play-card { height: 440px; border-radius: 22px; }
+  .play-tools { top: 12px; inset-inline-start: 12px; gap: 6px; }
+  .play-tools .chip { padding: 7px 12px; font-size: .85rem; }
+  .cards { grid-template-columns: 1fr; gap: 14px; }
+  .card { height: 300px; border-radius: 22px; }
+  .final { padding: 50px 20px; border-radius: 26px; margin: 70px auto 40px; }
+}
+@media (max-width: 340px) {
+  .logo { font-size: .74rem; }
+  .lang-switch button { min-width: 26px; padding: 0 4px; }
+  .stats { grid-template-columns: 1fr; }
+}
+/* touch screens: no hover lift, which would stick after a tap */
+@media (hover: none) {
+  .card:hover, .btn.primary:hover, .btn.ghost:hover, .chip:hover, .feature-list li:hover { transform: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

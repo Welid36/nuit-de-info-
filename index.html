@@ -29,7 +29,7 @@
   <!-- ================= NAV ================= -->
   <header class="nav" id="nav">
     <a href="#home" class="logo"><span class="logo-sun"></span>RED&nbsp;BULL</a>
-    <nav class="links">
+    <nav class="links" id="navLinks">
       <a href="#home" data-i18n="nav.home"></a>
       <a href="#f1" data-i18n="nav.f1"></a>
       <a href="#bikes" data-i18n="nav.bikes"></a>
@@ -47,6 +47,7 @@
         <svg class="sun" viewBox="0 0 24 24" width="20" height="20"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></g></svg>
         <svg class="moon" viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M20.5 14.6A8.5 8.5 0 0 1 9.4 3.5a8.5 8.5 0 1 0 11.1 11.1z"/></svg>
       </button>
+      <button class="menu-btn" id="menuBtn" aria-label="Menu" aria-expanded="false" aria-controls="navLinks"><span></span><span></span><span></span></button>
     </div>
   </header>
 
@@ -270,8 +271,16 @@
   // so their GPU memory is given back; they are rebuilt when scrolling back.
   // `host` is a <div class="stage3d">; a fresh <canvas> is put inside it on demand.
   const ANISO = 8;                 // three.js clamps this to the GPU maximum
-  const NEAR = '200px', FAR = '800px';
-  function makeStage(host, fov = 35, shadows = true) {
+  const NEAR = '600px', FAR = '1400px';   // build early (before it shows), destroy when far
+  // source scenes for the env maps: plain JS objects, built once and reused
+  let daySc = null, nightSc = null;
+  const ENV_SCENES = {
+    day: () => daySc || (daySc = new RoomEnvironment()),
+    night: () => nightSc || (nightSc = nightRoom())
+  };
+  // fitAspect: on screens narrower than this aspect ratio (phones), the field of
+  // view is widened so the subject keeps the same horizontal framing.
+  function makeStage(host, fov = 35, shadows = true, fitAspect = 0) {
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(fov, 1, 0.1, 100);
     const hemi = new THREE.HemisphereLight(0xffffff, 0xe9e4da, 0.7);
@@ -287,9 +296,20 @@
     scene.add(sun);
     const st = { renderer: null, scene, camera, canvas: host, hemi, sun, envDay: null, envNight: null,
                  dark: false, active: false, update: null, theme: null };
+    // env maps are the costly part of building a renderer: only the one needed
+    // by the current theme is computed, the other one on the first theme switch
     const applyEnv = () => {
-      scene.environment = st.dark ? st.envNight : st.envDay;
-      if (st.renderer) st.renderer.toneMappingExposure = st.dark ? 1.0 : 1.05;
+      const r = st.renderer;
+      if (!r) return;
+      const key = st.dark ? 'envNight' : 'envDay';
+      if (!st[key]) {
+        const pmrem = new THREE.PMREMGenerator(r);
+        st[key] = st.dark ? pmrem.fromScene(ENV_SCENES.night(), 0.03).texture
+                          : pmrem.fromScene(ENV_SCENES.day(), 0.04).texture;
+        pmrem.dispose();
+      }
+      scene.environment = st[key];
+      r.toneMappingExposure = st.dark ? 1.0 : 1.05;
     };
     st.baseTheme = dark => {
       st.dark = dark;
@@ -303,7 +323,11 @@
     const resize = () => {
       const w = host.clientWidth, h = host.clientHeight;
       if (!w || !h) return;
-      camera.aspect = w / h;
+      const a = w / h;
+      camera.aspect = a;
+      camera.fov = fitAspect && a < fitAspect
+        ? Math.min(70, THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(fov) / 2) * fitAspect / a)))
+        : fov;
       camera.updateProjectionMatrix();
       if (st.renderer) st.renderer.setSize(w, h, false);
     };
@@ -316,10 +340,6 @@
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       if (shadows) { renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; }
-      const pmrem = new THREE.PMREMGenerator(renderer);
-      st.envDay = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-      st.envNight = pmrem.fromScene(nightRoom(), 0.03).texture;
-      pmrem.dispose();
       st.renderer = renderer;
       applyEnv();
       resize();
@@ -328,7 +348,8 @@
       if (!st.renderer) return;
       st.active = false;
       scene.environment = null;
-      st.envDay.dispose(); st.envNight.dispose();
+      if (st.envDay) st.envDay.dispose();
+      if (st.envNight) st.envNight.dispose();
       st.envDay = st.envNight = null;
       scene.traverse(o => { if (o.isLight && o.shadow && o.shadow.map) { o.shadow.map.dispose(); o.shadow.map = null; } });
       st.renderer.dispose();
@@ -553,7 +574,7 @@
   /* =========================================================
      2) FORMULA 1 — detailed car, real shadows, night race lights
      ========================================================= */
-  const f1Stage = makeStage(document.getElementById('f1Canvas'), 32);
+  const f1Stage = makeStage(document.getElementById('f1Canvas'), 32, true, 1.45);
   {
     const { scene, camera, sun } = f1Stage;
     scene.fog = new THREE.Fog(0xeef1f6, 11, 28);
@@ -801,7 +822,7 @@
   /* =========================================================
      3) MOTOCROSS — backflips, stadium lights at night
      ========================================================= */
-  const bikeStage = makeStage(document.getElementById('bikeCanvas'), 32);
+  const bikeStage = makeStage(document.getElementById('bikeCanvas'), 32, true, 1.1);
   {
     const { scene, camera } = bikeStage;
     scene.fog = new THREE.Fog(0xf3ede3, 10, 24);

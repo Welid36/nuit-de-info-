@@ -14,6 +14,7 @@ Site vitrine interactif en 3D autour des sports extrêmes (Formule 1, motocross,
 - **Section cinématique et galerie** de photos réelles avec effets de parallaxe et défilement horizontal.
 - **Bac à sable de gravité** en 2D : on fait tomber des canettes, on les attrape et on les lance, avec les modes *Zéro G*, *Secouer* et *Effacer*.
 - Compteurs animés, apparitions au défilement, barre de progression « énergie ».
+- **Responsive** : mise en page adaptée aux téléphones (dès 320 px), aux tablettes et aux ordinateurs. Sous 1100 px, un menu burger remplace les liens, et le cadrage des scènes 3D s'élargit sur les écrans étroits.
 - Respect du réglage *réduire les animations* (`prefers-reduced-motion`) et repli sans 3D pour les anciens navigateurs.
 
 ## Lancer le projet
@@ -48,7 +49,8 @@ redbulle-v2/
 
 Le site est optimisé pour tourner sur des machines modestes (testé sur un PC avec 8 Go de RAM) :
 
-- **Une scène 3D n'existe que lorsqu'elle est proche de l'écran.** Son moteur WebGL est créé environ 200 px avant qu'elle apparaisse. À plus de 800 px de l'écran, il est détruit : contexte, cartes d'environnement et ombres sont libérés. En haut de page, seule la canette est en mémoire.
+- **Une scène 3D n'existe que lorsqu'elle est proche de l'écran.** Son moteur WebGL est préparé environ 600 px avant qu'elle apparaisse. À plus de 1400 px de l'écran, il est détruit : contexte, cartes d'environnement et ombres sont libérés. En haut de page, seule la canette est en mémoire.
+- Chaque scène ne calcule que l'éclairage d'environnement du thème affiché (jour *ou* nuit). L'autre n'est calculé qu'au premier changement de thème.
 - Une seule boucle d'animation pour toutes les scènes. Seules les scènes visibles sont dessinées, et rien n'est dessiné quand l'onglet est caché.
 - Densité de pixels plafonnée à 1,5, antialiasing désactivé, ombres simples en 512 px.
 - Images en chargement différé (`loading="lazy"`), 1280 px au maximum.

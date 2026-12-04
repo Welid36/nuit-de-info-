@@ -200,7 +200,7 @@
     const y = scrollY, vh = innerHeight;
     const max = document.documentElement.scrollHeight - vh;
     bar.style.transform = `scaleX(${max > 0 ? y / max : 0})`;
-    nav.classList.toggle('hide', y > lastY && y > 300);
+    nav.classList.toggle('hide', y > lastY && y > 300 && !nav.classList.contains('open'));
     lastY = y;
     let idx = 0;
     sections.forEach((s, i) => { if (s && s.getBoundingClientRect().top < vh * 0.4) idx = i; });
@@ -236,6 +236,19 @@
       el.style.transform = `translate3d(0, ${c * parseFloat(el.dataset.parallax)}px, 0)`;
     });
   }
+  /* ---------- mobile menu (burger) ---------- */
+  const menuBtn = document.getElementById('menuBtn');
+  const setMenu = open => {
+    nav.classList.toggle('open', open);
+    if (open) nav.classList.remove('hide');
+    menuBtn.setAttribute('aria-expanded', open);
+  };
+  menuBtn.addEventListener('click', () => setMenu(!nav.classList.contains('open')));
+  links.forEach(a => a.addEventListener('click', () => setMenu(false)));
+  document.addEventListener('click', e => { if (!nav.contains(e.target)) setMenu(false); });
+  addEventListener('keydown', e => { if (e.key === 'Escape') setMenu(false); });
+  addEventListener('resize', () => { if (innerWidth > 1100) setMenu(false); });
+
   const req = () => { if (!ticking) { ticking = true; requestAnimationFrame(onScroll); } };
   addEventListener('scroll', req, { passive: true });
   addEventListener('resize', req);
